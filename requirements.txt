@@ -1,0 +1,26 @@
+# Core scientific stack
+numpy>=1.26
+pandas>=2.1
+scipy>=1.11
+
+# Financial / statistical modelling
+statsmodels>=0.14
+arch>=6.3
+hmmlearn>=0.3
+
+# Data
+yfinance>=0.2
+
+# Visualisation
+matplotlib>=3.8
+seaborn>=0.13
+plotly>=5.18
+
+# Notebooks
+jupyter>=1.0
+ipykernel>=6.27
+
+# Testing & code quality
+pytest>=7.4
+black>=23.0
+ruff>=0.1
