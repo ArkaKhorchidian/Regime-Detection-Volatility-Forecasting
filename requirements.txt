@@ -1,6 +1,7 @@
 # Core scientific stack
 numpy>=1.26
 pandas>=2.1
+pyarrow>=14.0        # parquet cache in src/data/loader.py
 scipy>=1.11
 
 # Financial / statistical modelling
