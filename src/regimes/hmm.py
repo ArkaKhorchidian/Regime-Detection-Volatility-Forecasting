@@ -222,10 +222,15 @@ def online_filter(
     alpha = pi.copy()
 
     for t, r in enumerate(returns.values):
-        # Emission probabilities for each state
-        emit = np.array([norm.pdf(r, loc=mu[k], scale=sigma[k]) for k in range(K)])
-        alpha = alpha * emit
-        alpha /= alpha.sum() + 1e-300  # normalise
+        # Emission likelihoods, combined in log space: for a large move every
+        # state's pdf can underflow to 0, which would zero the filter for the
+        # rest of the sample.  Subtracting the max log-weight avoids that.
+        log_emit = norm.logpdf(r, loc=mu, scale=sigma)
+        with np.errstate(divide="ignore"):
+            log_post = np.log(alpha) + log_emit
+        log_post -= log_post.max()
+        alpha = np.exp(log_post)
+        alpha /= alpha.sum()  # normalise
         filtered[t] = alpha
         # Predict next step: alpha_{t+1|t} = A^T @ alpha_t
         alpha = A.T @ alpha
