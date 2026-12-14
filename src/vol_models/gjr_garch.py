@@ -192,15 +192,18 @@ def rolling_forecast_gjr(
     result = None
 
     for i, t in enumerate(range(train_size, len(returns))):
+        scaled_train = returns.iloc[:t] * 100
+        model = arch_model(
+            scaled_train, vol="GARCH", p=p, o=o, q=q, dist=dist, rescale=False
+        )
         if result is None or i % refit_every == 0:
-            train = returns.iloc[:t]
-            scaled_train = train * 100
-            model = arch_model(
-                scaled_train, vol="GARCH", p=p, o=o, q=q, dist=dist, rescale=False
-            )
             result = model.fit(disp="off", show_warning=False, options={"maxiter": 500})
-
-        fc = result.forecast(horizon=1, reindex=False)
+            fc = result.forecast(horizon=1, reindex=False)
+        else:
+            # Between refits keep the last estimated parameters but filter the
+            # variance through all returns observed up to t-1 (see garch.py).
+            fixed = model.fix(result.params)
+            fc = fixed.forecast(horizon=1, reindex=False)
         forecasts[i] = float(fc.variance.iloc[-1, 0]) / 1e4
 
     return pd.Series(forecasts, index=oos_index, name="gjr_garch_forecast")

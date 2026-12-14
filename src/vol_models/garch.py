@@ -189,13 +189,18 @@ def rolling_forecast_garch(
     result = None
 
     for i, t in enumerate(range(train_size, len(returns))):
+        scaled_train = returns.iloc[:t] * 100
+        model = arch_model(scaled_train, vol="Garch", p=p, q=q, dist=dist, rescale=False)
         if result is None or i % refit_every == 0:
-            train = returns.iloc[:t]
-            scaled_train = train * 100
-            model = arch_model(scaled_train, vol="Garch", p=p, q=q, dist=dist, rescale=False)
             result = model.fit(disp="off", show_warning=False, options={"maxiter": 500})
-
-        fc = result.forecast(horizon=1, reindex=False)
+            fc = result.forecast(horizon=1, reindex=False)
+        else:
+            # Between refits keep the last estimated parameters but filter the
+            # variance through all returns observed up to t-1.  Calling
+            # result.forecast() on the old fit would return the forecast for
+            # the refit date, i.e. ignore every return since then.
+            fixed = model.fix(result.params)
+            fc = fixed.forecast(horizon=1, reindex=False)
         # fc.variance is in (returns × 100)² units → divide by 10000
         forecasts[i] = float(fc.variance.iloc[-1, 0]) / 1e4
 
