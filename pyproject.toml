@@ -1,6 +1,6 @@
 [build-system]
 requires = ["setuptools>=68", "wheel"]
-build-backend = "setuptools.backends.legacy:build"
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "regime-vol-forecasting"
@@ -19,6 +19,10 @@ dependencies = [
     "seaborn>=0.13",
     "plotly>=5.18",
 ]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src", "src.*"]
 
 [project.optional-dependencies]
 dev = ["pytest>=7.4", "black>=23.0", "ruff>=0.1", "jupyter>=1.0", "ipykernel>=6.27"]
