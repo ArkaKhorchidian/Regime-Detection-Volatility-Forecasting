@@ -39,6 +39,25 @@ def returns_series() -> pd.Series:
 
 
 @pytest.fixture(scope="module")
+def garch_returns() -> pd.Series:
+    """Returns simulated from a covariance-stationary GARCH(1,1).
+
+    ``returns_series`` has a deterministic variance break at t=250, for which
+    the MLE is (correctly) an integrated GARCH with α+β = 1, so it cannot be
+    used to test the persistence bound.
+    """
+    rng = np.random.default_rng(1)
+    n, omega, alpha, beta = 2000, 2e-6, 0.08, 0.90
+    r = np.empty(n)
+    s2 = omega / (1 - alpha - beta)
+    for t in range(n):
+        r[t] = np.sqrt(s2) * rng.standard_normal()
+        s2 = omega + alpha * r[t] ** 2 + beta * s2
+    idx = pd.date_range("2010-01-04", periods=n, freq="B")
+    return pd.Series(r, index=idx, name="GARCH")
+
+
+@pytest.fixture(scope="module")
 def rv_series(returns_series) -> pd.Series:
     return close_to_close_var(returns_series, window=1)  # squared returns as daily RV proxy
 
@@ -125,9 +144,9 @@ class TestGARCH:
         result = fit_garch(returns_series)
         assert isinstance(result, GARCHResult)
 
-    def test_persistence_in_zero_one(self, returns_series):
+    def test_persistence_in_zero_one(self, garch_returns):
         """CLAUDE.md: persistence α+β must be in (0,1) for fitted models."""
-        result = fit_garch(returns_series)
+        result = fit_garch(garch_returns)
         p = result.persistence
         assert 0 < p < 1, f"GARCH persistence out of range: {p:.4f}"
 
@@ -183,9 +202,9 @@ class TestGJRGARCH:
         result = fit_gjr_garch(returns_series)
         assert isinstance(result, GJRGARCHResult)
 
-    def test_persistence_in_zero_one(self, returns_series):
+    def test_persistence_in_zero_one(self, garch_returns):
         """CLAUDE.md: persistence α+β+γ/2 must be in (0,1)."""
-        result = fit_gjr_garch(returns_series)
+        result = fit_gjr_garch(garch_returns)
         p = result.persistence
         assert 0 < p < 1, f"GJR-GARCH persistence out of range: {p:.4f}"
 

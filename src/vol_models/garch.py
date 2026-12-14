@@ -30,7 +30,7 @@ import pandas as pd
 
 try:
     from arch import arch_model
-    from arch.univariate import ARCHModelResult
+    from arch.univariate.base import ARCHModelResult
 except ImportError as exc:
     raise ImportError("arch is required: pip install arch") from exc
 
