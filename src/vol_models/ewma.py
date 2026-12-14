@@ -49,6 +49,7 @@ class EWMAModel:
             raise ValueError(f"λ must be in (0, 1); got {lam}")
         self.lam = lam
         self._var_series: pd.Series | None = None
+        self._last_return: float | None = None
 
     def fit(self, returns: pd.Series) -> "EWMAModel":
         """
@@ -77,6 +78,9 @@ class EWMAModel:
             var[t] = lam * var[t - 1] + (1.0 - lam) * r[t - 1] ** 2
 
         self._var_series = pd.Series(var, index=returns.index, name="ewma_var")
+        # var[t] is σ²_{t|t-1}: it does not yet include r_t.  Keep the last
+        # return so forecasts for T+1 can incorporate it.
+        self._last_return = float(r[-1])
         return self
 
     def variance_series(self) -> pd.Series:
@@ -90,7 +94,7 @@ class EWMAModel:
         One-step-ahead (or h-step-ahead) variance forecast.
 
         For EWMA the h-step forecast is constant:
-            σ²_{t+h|t} = σ²_{t+1|t}  for all h ≥ 1
+            σ²_{T+h|T} = σ²_{T+1|T} = λ·σ²_T + (1-λ)·r²_T  for all h ≥ 1
 
         This is because EWMA is an IGARCH(1,1) process with no mean reversion.
 
@@ -106,7 +110,12 @@ class EWMAModel:
         """
         if self._var_series is None:
             raise RuntimeError("Call .fit() first.")
-        return float(self._var_series.iloc[-1])
+        return self._next_variance()
+
+    def _next_variance(self) -> float:
+        """σ²_{T+1|T} = λ·σ²_{T|T-1} + (1-λ)·r_T² using the last fitted return."""
+        last_var = float(self._var_series.iloc[-1])
+        return self.lam * last_var + (1.0 - self.lam) * self._last_return ** 2
 
     def rolling_forecast(self, returns: pd.Series) -> pd.Series:
         """
@@ -131,7 +140,8 @@ class EWMAModel:
         if self._var_series is None:
             raise RuntimeError("Call .fit() first.")
 
-        prev_var = float(self._var_series.iloc[-1])
+        # First out-of-sample forecast must include the last in-sample return.
+        prev_var = self._next_variance()
         r = returns.values.astype(float)
         lam = self.lam
         forecasts = np.empty(len(r))
